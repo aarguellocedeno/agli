@@ -203,7 +203,7 @@ agli/
 │   ├── juego.py                # Conexión entre Flask, el motor y la base de datos
 │   ├── insignias.py            # Catálogo y reglas de insignias
 │   └── graficas.py             # Gráficas SVG del modo investigador
-├── templates/                  # Vistas Jinja
+├── templates/                  # Vistas
 ├── static/                     # CSS, JavaScript e imágenes de preguntas
 ├── data/                       # Clave de respuestas, explicaciones y figuras
 ├── params/                     # Parámetros calibrados y reportes
