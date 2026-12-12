@@ -1,5 +1,4 @@
-/* AGLI: laboratorio vivo. Verde hoja (principal), agua, sol (XP), coral (error).
-   Las colonias son placas de Petri con células que "laten"; cada eje tiene su propio color de célula. */
+/* AGLI: laboratorio vivo.Las colonias son placas de Petri con célula; cada eje tiene su propio color de célula. */
 :root {
   --tinta: #123A2D;
   --texto: #22463A;
@@ -27,12 +26,12 @@
   --display: "Fredoka", "Lexend", system-ui, sans-serif;
   --lectura: "Lexend", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* colores de célula por defecto (eje "procesos") */
+  
   --c1: #D9FBEF; --c2: #7EE2C4; --mem: #14967A; --nuc: #7C6BE0; --nuc2: #3F2E9E; --org: #F6A15B;
   --tono: #0F7A64; --tono-claro: #DDF6EE;
 }
 
-/* ---- color por eje temático ---- */
+
 .eje-energia  { --c1: #FFF4C2; --c2: #FFD25E; --mem: #DE9410; --nuc: #E2622B; --nuc2: #8A2E0C; --org: #F59E0B; --tono: #9A4F00; --tono-claro: #FFF4D6; }
 .eje-procesos { --c1: #D9FBEF; --c2: #7EE2C4; --mem: #14967A; --nuc: #7C6BE0; --nuc2: #3F2E9E; --org: #F6A15B; --tono: #0F7A64; --tono-claro: #DDF6EE; }
 .eje-relacion { --c1: #EAFBD6; --c2: #A6E07A; --mem: #3F8F2A; --nuc: #2F7A55; --nuc2: #143D29; --org: #2F8F2A; --tono: #2F6E1F; --tono-claro: #E6F6D9; }
@@ -63,7 +62,7 @@ a { color: var(--prim-osc); }
 
 .tarjeta { background: var(--blanco); border: 2px solid var(--borde); border-radius: 24px; box-shadow: var(--sombra); }
 
-/* ================= fondo vivo ================= */
+
 .bio-fondo { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .bio-fondo::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; opacity: .7;
@@ -99,7 +98,7 @@ a { color: var(--prim-osc); }
 @keyframes late-deco { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.08, .94) rotate(8deg); } }
 @keyframes sube { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 50% { transform: translate(14px, -55vh); } 90% { opacity: .8; } 100% { transform: translate(-8px, -110vh); opacity: 0; } }
 
-/* ================= barra superior ================= */
+
 .aviso-demo { background: var(--sol-claro); color: var(--tinta); text-align: center; padding: 8px 16px; font-size: .85rem; border-bottom: 2px solid var(--sol); }
 .barra {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 28px; min-height: 64px;
@@ -119,7 +118,7 @@ a { color: var(--prim-osc); }
 .barra .alias { color: var(--tinta); font-weight: 600; padding: 5px 14px; background: var(--sol); border-radius: 99px; margin: 0 4px; }
 .barra :focus-visible { outline-color: #fff; }
 
-/* ================= marco: riel + escena ================= */
+
 .marco { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 40px; max-width: 1140px; margin: 0 auto; padding: 34px 24px 90px; align-items: start; }
 .ancho { max-width: 980px; margin: 0 auto; padding: 38px 24px 110px; }
 .escena { max-width: 760px; }
@@ -131,7 +130,7 @@ a { color: var(--prim-osc); }
 .escena > :nth-child(n+6), .ancho > :nth-child(n+6) { animation-delay: .3s; }
 @keyframes aparece { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
-/* riel "tu laboratorio" */
+
 .lab { position: sticky; top: 20px; background: var(--blanco); border: 2px solid var(--borde); border-radius: 26px; padding: 20px; box-shadow: var(--sombra); animation: aparece .5s both; }
 .lab-top { display: flex; gap: 16px; align-items: center; }
 .lab-nivel { display: grid; justify-items: center; gap: 2px; flex: none; }
@@ -181,13 +180,13 @@ a { color: var(--prim-osc); }
     inset 0 0 0 calc(var(--cel) * .32) color-mix(in srgb, var(--mem) 30%, #fff),
     0 calc(var(--cel) * .3) calc(var(--cel) * .9) rgba(18, 58, 45, .14);
 }
-/* brillo de la tapa de vidrio */
+
 .colonia::before {
   content: ""; position: absolute; z-index: 2; top: 9%; left: 15%; width: 34%; height: 15%;
   border-radius: 50%; background: rgba(255, 255, 255, .6); rotate: -32deg; pointer-events: none;
 }
 .colonia-grande { --cel: 26px; }
-/* aro del microscopio que gira despacio */
+
 .colonia-grande::after {
   content: ""; position: absolute; inset: calc(var(--cel) * -.35); border-radius: 50%;
   border: 2px dashed color-mix(in srgb, var(--mem) 45%, transparent);
@@ -195,14 +194,14 @@ a { color: var(--prim-osc); }
 }
 @keyframes gira { to { rotate: 360deg; } }
 
-/* célula por crecer: solo el contorno */
+
 .cel {
   position: relative; width: var(--cel); height: var(--cel); border-radius: 50%;
   translate: calc(var(--dx) * 1%) calc(var(--dy) * 1%); scale: var(--s);
   background: color-mix(in srgb, var(--c1) 40%, transparent);
   border: max(1px, calc(var(--cel) * .07)) dashed color-mix(in srgb, var(--mem) 40%, transparent);
 }
-/* célula viva: membrana, citoplasma, organelos y núcleo */
+
 .cel.on {
   border: 0;
   border-radius: 46% 54% 52% 48% / 52% 44% 56% 48%;
@@ -215,7 +214,7 @@ a { color: var(--prim-osc); }
   animation: late 3.6s ease-in-out infinite;
   animation-delay: calc(var(--i) * -.37s);
 }
-.cel.on::before {      /* organelos: mitocondria y vesículas */
+.cel.on::before {     
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   background:
     radial-gradient(16% 9% at 24% 72%, var(--org) 0 85%, transparent 100%),
@@ -223,7 +222,7 @@ a { color: var(--prim-osc); }
     radial-gradient(circle at 74% 78%, var(--mem) 0 5%, transparent 6.5%),
     radial-gradient(circle at 20% 40%, var(--mem) 0 4%, transparent 5.5%);
 }
-.cel.on::after {       /* núcleo con nucléolo */
+.cel.on::after {      
   content: ""; position: absolute; width: 40%; height: 40%; border-radius: 50%;
   left: calc(30% + var(--dx) * .6%); top: calc(30% + var(--dy) * .6%);
   background:
@@ -236,7 +235,7 @@ a { color: var(--prim-osc); }
     brota .75s cubic-bezier(.2, 1.4, .4, 1) both calc(var(--r) * 90ms + 300ms),
     late 3.6s ease-in-out infinite calc(var(--i) * -.37s);
 }
-@keyframes late {          /* solo transform: barato de animar, la célula "respira" */
+@keyframes late {        
   0%, 100% { transform: rotate(-5deg) scale(1, 1); }
   33% { transform: rotate(4deg) scale(1.07, .94); }
   66% { transform: rotate(-1deg) scale(.95, 1.06); }
@@ -266,7 +265,7 @@ a { color: var(--prim-osc); }
 .encabezado { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
 .num-pregunta, .encabezado h1, .encabezado h2 { font: 600 1.2rem var(--display); margin: 0; color: var(--suave); }
 
-/* progreso de la sesión: una celulita por pregunta */
+
 .segs { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
 .segs li { position: relative; width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.7); border: 2px dashed #A9CDBB; }
 .segs li.ok, .segs li.mal { border: 0; border-radius: 46% 54% 52% 48% / 52% 44% 56% 48%; animation: brota .5s cubic-bezier(.2, 1.4, .4, 1) both calc(var(--i) * 40ms); --s: 1; }
