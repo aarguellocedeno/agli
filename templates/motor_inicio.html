@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Motor adaptativo · modo investigador, AGLI{% endblock %}
+{% block main %}
+<div class="ancho motor-pagina">
+  <h1>Motor adaptativo</h1>
+  <p class="lead" style="max-width: 70ch">Modo investigador activo en este navegador. En cada pregunta verás por qué el motor la eligió
+    y, al responder, qué actualizó cada modelo. Los participantes no ven nada de esto.</p>
+  <p><a class="btn" href="{{ url_for('entrar') }}">Probar la app como estudiante</a>
+     <a class="btn btn-sec" href="{{ url_for('motor_salir') }}">Desactivar modo investigador</a></p>
+
+  <h2>Participantes <small>{{ usuarios | length }} registrados</small></h2>
+  {% if usuarios %}
+  <div class="mi-tabla-wrap"><table class="mi-tabla">
+    <thead><tr><th scope="col">Alias</th><th scope="col">Respuestas</th><th scope="col">Aciertos</th><th scope="col">Última actividad (UTC)</th><th scope="col"></th></tr></thead>
+    <tbody>{% for u, n, ok, ult in usuarios %}
+      <tr><th scope="row">{{ u.alias }}</th><td>{{ n }}</td><td>{{ ok or 0 }}</td><td>{{ ult.strftime('%Y-%m-%d %H:%M') if ult else '—' }}</td>
+        <td><a href="{{ url_for('motor_participante', uid=u.id) }}">Ver decisiones del motor →</a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>Aún no hay participantes.</p>{% endif %}
+</div>
+{% endblock %}

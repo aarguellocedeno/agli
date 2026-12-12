@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_motor.html" import grafica, pct, num with context %}
+{% block titulo %}{{ p.alias }} · motor adaptativo, AGLI{% endblock %}
+{% block main %}
+<div class="ancho motor-pagina">
+  <p><a href="{{ url_for('motor_inicio') }}">← Participantes</a></p>
+  <h1>{{ p.alias }} <small class="mi-sub">{{ t.pasos | length }} respuestas</small></h1>
+
+  {% if t.pasos %}
+  {{ grafica(g_pl, 'P(dominio) por eje (BKT)', 'Probabilidad de que domine cada eje después de cada respuesta.', ref_pl, 'umbral de dominio ' ~ pct(t.umbral)) }}
+  {{ grafica(g_th, 'Habilidad θ (IRT)', 'Estimación MAP de la habilidad general después de cada respuesta (0 = promedio).') }}
+
+  <h2>Decisión por decisión</h2>
+  <div class="mi-tabla-wrap"><table class="mi-tabla mi-linea">
+    <thead><tr><th scope="col">#</th><th scope="col">Pregunta</th><th scope="col">Eje</th><th scope="col">Reto</th>
+      <th scope="col">P(acierto) prevista</th><th scope="col">Resultado</th><th scope="col">P(dominio) del eje</th>
+      <th scope="col">θ</th><th scope="col">Recompensa bandido</th></tr></thead>
+    <tbody>
+    {% for s in t.pasos %}{% set r = s.r %}{% set tr = s.traza %}
+      <tr>
+        <td>{{ s.n }}</td>
+        <th scope="row">{{ r.item_id }}{% if r.es_jefe %} <b class="mi-tag">jefe</b>{% endif %}{% if r.es_exploracion %} <b class="mi-tag gris">exploración</b>{% endif %}</th>
+        <td><i class="mi-punto" style="background: {{ t.colores[r.kc] }}"></i>{{ kc_nombre(r.kc) }}</td>
+        <td>{{ r.dificultad }}</td>
+        <td>{{ pct(r.p_pred) }}</td>
+        <td>{{ '✔ correcta' if r.correcta else '✘ incorrecta' }}</td>
+        <td>{% if s.fb.pl_antes is defined %}{{ pct(s.fb.pl_antes) }} → {% endif %}<b>{{ pct(r.p_l) }}</b></td>
+        <td>{% if s.fb.theta_antes is defined %}{{ num(s.fb.theta_antes) }} → {% endif %}<b>{{ num(r.theta) }}</b></td>
+        <td>{{ num(s.fb.recompensa, 3) if s.fb.recompensa is defined and s.fb.recompensa is not none else '—' }}</td>
+      </tr>
+      <tr class="mi-fila-porque"><td></td><td colspan="8" class="mi-porque"><b>Por qué:</b>
+          {% if tr.paso_eje is defined %}{{ tr.paso_eje.regla }}
+            {% set n_sorteo = tr.candidatos | selectattr('en_sorteo') | list | length %}
+            Entre {{ tr.candidatos | length }} candidatas{% if n_sorteo > 1 %}, sorteo entre {{ n_sorteo }} equivalentes{% endif %}.
+            <details><summary>Candidatas</summary>
+              <table class="mi-tabla"><thead><tr><th>Pregunta</th><th>Reto</th><th>P(acierto)</th><th>ZPD</th><th>Recomp.</th><th>Bono</th><th>Puntaje</th></tr></thead><tbody>
+              {% for f in tr.candidatos %}<tr class="{{ 'es-elegido' if f.elegido }}{{ ' en-sorteo' if f.en_sorteo }}"><th>{{ f.id }}</th><td>{{ f.dificultad }}</td><td>{{ pct(f.p) }}</td><td>{{ num(f.zpd) }}</td><td>{{ num(f.recompensa) }}</td><td>{{ num(f.bono) }}</td><td>{{ num(f.total) }}</td></tr>{% endfor %}
+              </tbody></table></details>
+          {% elif tr.tipo is defined and tr.tipo == 'jefe' %}Jefe de eje: sorteo entre las 3 preguntas más difíciles sin ver.
+          {% else %}{{ s.fb.explicacion or 'Sin traza (respuesta registrada antes de activar el seguimiento).' }}{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p>Este participante aún no ha respondido preguntas.</p>{% endif %}
+</div>
+{% endblock %}

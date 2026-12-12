@@ -14,16 +14,34 @@
       <li class="tema eje-relacion"><span aria-hidden="true">🌍</span> Ecosistemas</li>
       <li class="tema eje-herencia"><span aria-hidden="true">🧬</span> Herencia</li>
     </ul>
-    <form method="post" action="{{ url_for('entrar') }}" class="form-entrar tarjeta">
+    <section class="tarjeta consentimiento" aria-labelledby="titulo-consent">
+      <h2 id="titulo-consent">Antes de empezar</h2>
+      <div class="consent-texto" tabindex="0" aria-label="Información sobre la prueba">
+        {% include "_consentimiento.html" %}
+      </div>
+      <form method="post" action="{{ url_for('entrar') }}" class="consent-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="accion" value="nuevo">
+        <label class="consent-check">
+          <input type="checkbox" name="acepto" value="si" required{{ ' aria-describedby=error-consent' if error }}>
+          <span>Leí la información anterior, soy mayor de edad y acepto participar de forma voluntaria.</span>
+        </label>
+        {% if error %}<p id="error-consent" class="error" role="alert">{{ error }}</p>{% endif %}
+        <button class="btn" type="submit">Aceptar y empezar <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+
+    <form method="post" action="{{ url_for('entrar') }}" class="form-continuar">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label for="alias">Tu alias de científico</label>
-      <input id="alias" name="alias" type="text" maxlength="20" autocomplete="off" required autofocus
-             aria-describedby="ayuda-alias{{ ' error-alias' if error }}">
-      <p id="ayuda-alias" class="ayuda">Usa un apodo, no tu nombre real. Si ya usaste este alias, sigues donde lo dejaste.</p>
-      {% if error %}<p id="error-alias" class="error" role="alert">{{ error }}</p>{% endif %}
-      <button class="btn" type="submit">Empezar <span aria-hidden="true">→</span></button>
+      <input type="hidden" name="accion" value="continuar">
+      <label for="codigo">¿Ya participaste? Escribe tu código para seguir donde lo dejaste</label>
+      <div class="fila-codigo">
+        <input id="codigo" name="codigo" type="text" maxlength="8" autocomplete="off" placeholder="P07" value="{{ codigo }}"
+               autocapitalize="characters"{{ ' aria-describedby=error-codigo' if error_cod }}>
+        <button class="btn btn-sec" type="submit">Continuar</button>
+      </div>
+      {% if error_cod %}<p id="error-codigo" class="error" role="alert">{{ error_cod }}</p>{% endif %}
     </form>
-    <p class="ayuda">Tus respuestas se usan solo con fines académicos.</p>
   </div>
   <div class="entrar-deco" aria-hidden="true">
     <div class="microscopio">

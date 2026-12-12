@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Tu código de participante, AGLI{% endblock %}
+{% block main %}
+<div class="ancho bienvenida">
+  <section class="tarjeta bienvenida-tarjeta" aria-labelledby="titulo-bienv">
+    <p class="etiqueta"><span aria-hidden="true">🔬</span> ¡Gracias por participar!</p>
+    <h1 id="titulo-bienv">Tu código es <span class="codigo-grande">{{ u.alias }}</span></h1>
+    <p>Anótalo o tómale una foto. Si cierras la página, con este código puedes seguir donde lo dejaste.</p>
+    <p class="ayuda">No es un examen: responde con lo que sepas, sin buscar en internet. Cada sesión tiene {{ sesion_len }} preguntas.</p>
+    <a class="btn" href="{{ url_for('practicar') }}" autofocus>Empezar a practicar <span aria-hidden="true">→</span></a>
+  </section>
+</div>
+{% endblock %}

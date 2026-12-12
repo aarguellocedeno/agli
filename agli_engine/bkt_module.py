@@ -1,9 +1,3 @@
-"""Módulo BKT: macro-rastreo curricular ("el porqué").
-
-Un KC (componente de conocimiento) = un eje temático del banco.
-Parámetros interpretables: P(L0), P(T), P(G), P(S).
-Todo en NumPy puro: sirve tanto para ajustar offline (EM) como para actualizar online.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
@@ -46,7 +40,7 @@ class BKTParams:
 
 
 # ---------------------------------------------------------------- ajuste EM
-BOUNDS = {  # cotas habituales para evitar el modelo degenerado (identificabilidad)
+BOUNDS = {  # cotas habituales para evitar el modelo degenerado
     "prior": (0.01, 0.99),
     "learn": (0.001, 0.60),
     "slip": (0.01, 0.30),
@@ -61,7 +55,7 @@ def _clip(name: str, v: float) -> float:
 
 def _forward_backward(y: np.ndarray, p: BKTParams):
     T = len(y)
-    e = np.empty((T, 2))  # e[t, s] = P(y_t | estado s); s=0 no dominado, s=1 dominado
+    e = np.empty((T, 2))  # e[t, s] = P(y_t | estado s); s=0 no domina, s=1 domina
     e[:, 0] = np.where(y == 1, p.guess, 1 - p.guess)
     e[:, 1] = np.where(y == 1, 1 - p.slip, p.slip)
     A = np.array([[1 - p.learn, p.learn], [0.0, 1.0]])

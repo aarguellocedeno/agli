@@ -1,9 +1,3 @@
-"""Módulo IRT 2PL: micro-calibración de dificultad ("el qué").
-
-- Calibración offline (MAP conjunta) con prior de b anclado en la `dificultad` etiquetada.
-- Estimación online de theta (MAP, Newton) con prior N(0, 1): no necesita historial masivo.
-Sin parámetro c (pseudo-adivinanza): con 81 ítems no hay N para un 3PL fiable.
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -60,7 +54,6 @@ def fit_irt(stud: np.ndarray, item: np.ndarray, y: np.ndarray, n_stud: int, n_it
 
 def estimate_theta(a: np.ndarray, b: np.ndarray, y: np.ndarray,
                    prior_mu: float = 0.0, prior_sd: float = 1.0, iters: int = 25) -> float:
-    """theta MAP dado el historial (a_j, b_j, y_j). Sin historial -> prior_mu."""
     if len(y) == 0:
         return prior_mu
     a, b, y = map(np.asarray, (a, b, y))

@@ -1,17 +1,7 @@
-"""Banco de preguntas + clave de respuestas + imágenes. Decide qué preguntas están 'activas'.
-
-Una pregunta está activa si tiene respuesta correcta (A-D) y, cuando depende de una figura, existe su imagen
-en static/img/preguntas/<id>.(png|jpg|jpeg|webp|svg). En modo demo, la clave faltante se rellena con letras
-de prueba (no verificadas) para poder ver la app.
-
-La clave (data/clave_respuestas.csv) usa las letras del ORDEN ORIGINAL del dataset (columnas opcion_a..opcion_d).
-En el dataset la correcta es siempre opcion_a, así que en pantalla las opciones se reordenan: la correcta queda
-repartida de forma pareja entre A, B, C y D. El orden es fijo por pregunta (igual para todos y en cada recarga),
-así la letra guardada en cada respuesta siempre significa lo mismo.
-"""
 from __future__ import annotations
 
 import hashlib
+import json
 import random
 import re
 from pathlib import Path
@@ -25,11 +15,12 @@ KC_INFO = {
     "Relación entre seres vivos y ecosistemas del mundo": ("relacion", "Seres vivos y ecosistemas"),
     "Herencia y mecanismos de evolución": ("herencia", "Herencia y evolución"),
 }
-SEMILLA_ORDEN = 7  # cambiarla reordena todas las opciones en pantalla
+SEMILLA_ORDEN = 7
 EXT = ("png", "jpg", "jpeg", "webp", "svg")
 FIGURA = re.compile(
     r"(siguiente|anterior)\s+(figura|gr[aá]fica|esquema|imagen|tabla|ilustraci[oó]n|representaci[oó]n gr[aá]fica)"
-    r"|informaci[oó]n de la tabla|siguiente es (un|una) (esquema|representaci[oó]n)"
+    r"|informaci[oó]n de la tabla|siguiente,? es (un|una) (esquema|representaci[oó]n)"
+    r"|siguientes ejemplos representan"
     r"|en la (figura|imagen|gr[aá]fica|tabla)", re.I)
 
 
@@ -43,7 +34,6 @@ def kc_nombre(kc: str) -> str:
 
 class Banco:
     def __init__(self, ruta_banco: Path, ruta_clave: Path, dir_img: Path, demo: bool = False):
-        # sep=None: acepta coma o punto y coma (Excel en español guarda con ;)
         df = pd.read_csv(ruta_banco, encoding="utf-8-sig", sep=None, engine="python")
         clave = self._leer_clave(ruta_clave)
         self.items: dict[str, dict] = {}
@@ -51,6 +41,8 @@ class Banco:
         self.sin_imagen: list[str] = []
         self.demo = demo
         posiciones = self._posiciones_equilibradas(list(df.id))
+        formato = self._leer_formato(Path(ruta_clave).parent / "enunciados_formato.json")
+        explicaciones = self._leer_explicaciones(Path(ruta_clave).parent / "explicaciones.csv")
         for r in df.itertuples():
             c = clave.get(r.id, {})
             letra = str(c.get("respuesta_correcta", "")).strip().upper()
@@ -73,6 +65,8 @@ class Banco:
             opciones, clave_vista = self._reordenar(r.id, originales, letra, posiciones[r.id])
             self.items[r.id] = {
                 "id": r.id, "enunciado": str(r.enunciado).strip(), "kc": r.eje_tematico,
+                "parrafos": self._parrafos(formato.get(r.id), str(r.enunciado)),
+                "explicacion": explicaciones.get(r.id, ""),
                 "competencia": r.competencia_men, "dificultad": int(r.dificultad),
                 "opciones": opciones, "clave_original": letra,
                 "clave": clave_vista, "clave_demo": demo_letra, "requiere_figura": requiere,
@@ -81,15 +75,38 @@ class Banco:
         self.activos = {i for i, it in self.items.items() if it["activa"]}
 
     @staticmethod
+    def _leer_explicaciones(ruta: Path) -> dict:
+        if not ruta.exists():
+            return {}
+        d = pd.read_csv(ruta, encoding="utf-8-sig", sep=None, engine="python", dtype=str).fillna("")
+        return {r.id.strip(): r.explicacion.strip() for r in d.itertuples() if r.explicacion.strip()}
+
+    @staticmethod
+    def _leer_formato(ruta: Path) -> dict:
+        try:
+            return json.loads(ruta.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    @staticmethod
+    def _parrafos(formateado: str | None, plano: str) -> list[list[str]]:
+        junta = lambda t: " ".join(t.split())
+        if not formateado or junta(formateado) != junta(plano):
+            return [[plano.strip()]]
+        pars = [[l.strip() for l in p.split("\n") if l.strip()] for p in formateado.split("\n\n") if p.strip()]
+
+        if len(pars) > 1 and all(re.match(r"\d+\.", l) for l in pars[-1]):
+            pars[-2:] = [pars[-2] + pars[-1]]
+        return pars
+
+    @staticmethod
     def _posiciones_equilibradas(ids: list[str]) -> dict[str, str]:
-        """Letra donde se mostrará la respuesta correcta de cada pregunta: ~25 % en cada letra."""
         letras = list("ABCD" * (len(ids) // 4 + 1))[: len(ids)]
         random.Random(SEMILLA_ORDEN).shuffle(letras)
         return dict(zip(ids, letras))
 
     @staticmethod
     def _reordenar(item_id: str, originales: dict, correcta: str, destino: str) -> tuple[dict, str]:
-        """Pone la opción correcta en `destino` y baraja las demás (orden fijo por pregunta)."""
         if not correcta:
             return originales, ""
         otras = [originales[k] for k in "ABCD" if k != correcta]
@@ -101,7 +118,6 @@ class Banco:
     def _leer_clave(ruta: Path) -> dict:
         if not Path(ruta).exists():
             return {}
-        # sep=None: acepta coma o punto y coma (Excel en español guarda con ;)
         d = pd.read_csv(ruta, encoding="utf-8-sig", sep=None, engine="python", dtype=str).fillna("")
         d.columns = [c.strip() for c in d.columns]
         return d.set_index("id").to_dict("index")

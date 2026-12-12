@@ -1,19 +1,3 @@
-"""Genera data/clave_respuestas.csv, la plantilla donde se registra la respuesta correcta de cada pregunta.
-
-Columnas:
-  id                 id de la pregunta en el banco
-  respuesta_correcta A, B, C o D según el ORDEN ORIGINAL del dataset (columnas opcion_a..opcion_d).
-                     En el dataset la correcta es siempre opcion_a, así que las vacías se llenan con "A".
-                     Si una pregunta tiene otra correcta, cámbiala aquí a mano (se conserva al volver a ejecutar).
-                     La app reordena las opciones en pantalla, así que no todas se ven en la A.
-  requiere_figura    1 si el enunciado depende de una imagen/tabla/gráfica que el CSV no trae
-                     (marcada automáticamente por heurística: REVÍSALA a mano)
-  nota               inicio del enunciado, para identificar la pregunta al llenar la clave
-
-Si el archivo ya existe, conserva las respuestas y banderas que ya escribiste.
-Las imágenes se guardan como static/img/preguntas/<id>.png (o .jpg/.webp/.svg).
-Uso: python crear_clave.py
-"""
 import re
 from pathlib import Path
 
@@ -26,7 +10,8 @@ CORRECTA_DATASET = "A"   # en el banco original la respuesta correcta está en o
 
 FIGURA = re.compile(
     r"(siguiente|anterior)\s+(figura|gr[aá]fica|esquema|imagen|tabla|ilustraci[oó]n|representaci[oó]n gr[aá]fica)"
-    r"|informaci[oó]n de la tabla|siguiente es (un|una) (esquema|representaci[oó]n)"
+    r"|informaci[oó]n de la tabla|siguiente,? es (un|una) (esquema|representaci[oó]n)"
+    r"|siguientes ejemplos representan"
     r"|en la (figura|imagen|gr[aá]fica|tabla)",
     re.I)
 

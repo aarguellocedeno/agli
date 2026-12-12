@@ -1,5 +1,3 @@
-"""Prueba de humo del flujo completo con el cliente de Flask (modo demo, base de datos temporal).
-Uso: python prueba_flujo.py"""
 import random
 import re
 import tempfile
@@ -26,19 +24,27 @@ def ok(r, donde):
 # acceso sin sesión -> redirige
 assert c.get("/practicar").status_code == 302
 # CSRF ausente -> 400
-assert c.post("/entrar", data={"alias": "x"}).status_code == 400
+assert c.post("/entrar", data={"accion": "nuevo", "acepto": "si"}).status_code == 400
 
 html = ok(c.get("/entrar"), "entrar")
-assert 'name="alias"' in html
-r = c.post("/entrar", data={"alias": "<script>", "csrf": csrf(html)})
-assert "Escribe un alias" in ok(r, "alias inválido")
-r = c.post("/entrar", data={"alias": "Sofía", "csrf": csrf(html)})
-assert r.status_code == 302
+assert 'name="acepto"' in html and "Antes de empezar" in html
+# sin aceptar el consentimiento no se crea participante
+r = c.post("/entrar", data={"accion": "nuevo", "csrf": csrf(html)})
+assert "marca la casilla" in ok(r, "sin consentimiento")
+# código inexistente o inválido
+r = c.post("/entrar", data={"accion": "continuar", "codigo": "<script>", "csrf": csrf(html)})
+assert "No encontramos ese código" in ok(r, "código inválido")
+r = c.post("/entrar", data={"accion": "continuar", "codigo": "P99", "csrf": csrf(html)})
+assert "No encontramos ese código" in ok(r, "código inexistente")
+# aceptar: se asigna P01 y se muestra
+r = c.post("/entrar", data={"accion": "nuevo", "acepto": "si", "csrf": csrf(html)})
+assert r.status_code == 302 and r.headers["Location"].endswith("/bienvenida")
+assert "P01" in ok(c.get("/bienvenida"), "bienvenida")
 
 eventos, jefes, sesiones = set(), 0, 1
 for n in range(1, 26):
     r = c.get("/practicar")
-    if r.status_code == 302:                                  # sesión completa -> resumen -> nueva sesión
+    if r.status_code == 302:                                
         res = ok(c.get("/resumen"), "resumen")
         assert "Terminaste la sesión" in res
         c.post("/nueva-sesion", data={"csrf": csrf(res)})
@@ -77,4 +83,33 @@ assert len(filas) - 1 == 25
 
 assert c.get("/salir").status_code == 302
 print("sesiones:", sesiones, "| preguntas de jefe vistas:", jefes, "| tipos de evento:", sorted(eventos))
+
+# retomar con el código (minúsculas también) y numeración del siguiente participante
+c.get("/salir")
+html = ok(c.get("/entrar"), "entrar de nuevo")
+r = c.post("/entrar", data={"accion": "continuar", "codigo": "p01", "csrf": csrf(html)})
+assert r.status_code == 302 and r.headers["Location"].endswith("/practicar")
+c2 = app.test_client()
+h2 = ok(c2.get("/entrar"), "entrar 2")
+c2.post("/entrar", data={"accion": "nuevo", "acepto": "si", "csrf": csrf(h2)})
+assert "P02" in ok(c2.get("/bienvenida"), "bienvenida 2")
+exp = c.get("/admin/exportar?token=t0ken").get_data(as_text=True)
+assert exp.splitlines()[0].lstrip("\ufeff").startswith("codigo,es_prueba,consentimiento_utc")
+assert "\nP01,0,20" in exp
+
+# retroalimentación «¿Por qué?» y registro de apertura
+c3 = app.test_client()
+h3 = ok(c3.get("/entrar"), "entrar 3")
+c3.post("/entrar", data={"accion": "nuevo", "acepto": "si", "csrf": csrf(h3)})
+h3 = ok(c3.get("/practicar"), "practicar 3")
+tok3 = csrf(h3)
+c3.post("/responder", data={"csrf": tok3, "opcion": "A", "tiempo_ms": 2000})
+h3 = ok(c3.get("/resultado"), "resultado 3")
+assert 'class="porque"' in h3 and "¿Por qué" in h3 and tok3 in h3   # el script lleva el token CSRF
+assert c3.post("/porque-abierto", data={"csrf": tok3}).status_code == 204
+assert c3.post("/porque-abierto", data={}).status_code == 400       # sin token: rechazado
+exp = c3.get("/admin/exportar?token=t0ken").get_data(as_text=True).splitlines()
+cab = exp[0].lstrip("\ufeff").split(","); assert "abrio_porque" in cab
+assert exp[-1].split(",")[cab.index("abrio_porque")] == "1"
+
 print("OK: flujo completo sin errores")

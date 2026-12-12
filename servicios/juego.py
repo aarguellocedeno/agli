@@ -1,4 +1,3 @@
-"""Capa de aplicación: conecta el motor adaptativo con la base de datos y prepara los datos para las vistas."""
 from __future__ import annotations
 
 import json
@@ -13,7 +12,6 @@ from models import db, Usuario, Respuesta, Insignia, EstadoMotor
 from . import insignias as ins
 from .banco import kc_nombre, kc_slug
 
-# --- geometría de la "colonia": 20 células en rejilla de 5x4 que se tiñen del centro hacia afuera
 N_CEL = 20
 _pos = [(r, c) for r in range(4) for c in range(5)]
 _orden = sorted(range(N_CEL), key=lambda i: ((_pos[i][0] - 1.5) ** 2 + (_pos[i][1] - 2.0) ** 2, i))
@@ -31,6 +29,9 @@ def celulas(pl: float) -> list[dict]:
             for i in range(N_CEL)]
 
 
+COLOR_EJE = {"herencia": "#A12A63", "energia": "#C77700", "procesos": "#1F8A70", "relacion": "#3B6FD8"}
+
+
 class Juego:
     def __init__(self, params_path, banco, sesion_len: int):
         self.banco, self.sesion_len = banco, sesion_len
@@ -41,7 +42,7 @@ class Juego:
         self.boss_len = self.params.hyper["boss_len"]
         self.boss_pass = self.params.hyper["boss_pass"]
 
-    # ------------------------------------------------------- estado compartido del bandido
+   
     def cargar_global(self) -> None:
         fila = db.session.get(EstadoMotor, 1)
         if fila:
@@ -56,9 +57,28 @@ class Juego:
         fila.exposures_json = json.dumps(self.engine.exposures)
         db.session.add(fila)
 
-    # ------------------------------------------------------------------ usuarios
+    
     def estado(self, u: Usuario) -> StudentState:
         return StudentState.from_dict(json.loads(u.estado_json))
+
+    def crear_participante(self, prueba: bool = False) -> Usuario:
+        """Crea un participante con código automático (P01, P02…). Los creados en modo investigador
+        llevan T (T01, T02…) para separarlos de los datos reales al analizar."""
+        from datetime import datetime
+        import re
+        pref = "T" if prueba else "P"
+        with self.lock:
+            usados = [int(m.group(1)) for (a,) in db.session.query(Usuario.alias)
+                      if (m := re.fullmatch(pref + r"(\d+)", a or ""))]
+            n = max(usados, default=0) + 1
+            u = Usuario(alias=f"{pref}{n:02d}", estado_json=json.dumps(self.engine.new_student().to_dict()),
+                        consentimiento=datetime.utcnow())
+            db.session.add(u)
+            db.session.commit()
+            return u
+
+    def buscar(self, codigo: str) -> Usuario | None:
+        return Usuario.query.filter(db.func.upper(Usuario.alias) == codigo.strip().upper()).first()
 
     def obtener_o_crear(self, alias: str) -> Usuario:
         u = Usuario.query.filter(db.func.lower(Usuario.alias) == alias.lower()).first()
@@ -68,7 +88,7 @@ class Juego:
             db.session.commit()
         return u
 
-    # ------------------------------------------------------------- flujo de práctica
+    
     def pregunta_actual(self, u: Usuario):
         with self.lock:
             st = self.estado(u)
@@ -114,6 +134,10 @@ class Juego:
                     "pl_despues": fb["P_L"][rec.kc], "racha_antes": racha_antes, "clave": item["clave"],
                     "xp_total": fb["xp_total"], "nivel": fb["nivel"], "nivel_antes": gm.nivel(xp_antes),
                     "clave_demo": item["clave_demo"],
+                    
+                    "traza": rec.componentes, "explicacion": rec.explicacion,
+                    "theta_antes": fb["theta_antes"], "recompensa": fb["recompensa"],
+                    "p_l_todos": fb["P_L"], "bkt": fb["bkt"],
                 }))
             db.session.add(resp)
             u.estado_json = json.dumps(st.to_dict())
@@ -128,7 +152,23 @@ class Juego:
         u.sesion_xp0 = self.estado(u).xp
         db.session.commit()
 
-    # ----------------------------------------------------------- datos para las vistas
+   
+    def linea_tiempo(self, u: Usuario) -> dict:
+        kcs = self.engine.kcs_activos
+        prior = {k: self.params.bkt[k].prior for k in kcs}
+        filas = Respuesta.query.filter_by(usuario_id=u.id).order_by(Respuesta.id).all()
+        pasos, serie_pl, serie_th = [], {k: [prior[k]] for k in kcs}, [0.0]
+        for n, r in enumerate(filas, 1):
+            fb = json.loads(r.fb_json or "{}")
+            todos = fb.get("p_l_todos")
+            for k in kcs:   # respuestas antiguas sin traza: solo cambia el eje respondido
+                serie_pl[k].append(todos[k] if todos else (r.p_l if k == r.kc else serie_pl[k][-1]))
+            serie_th.append(r.theta)
+            pasos.append({"n": n, "r": r, "fb": fb, "traza": fb.get("traza") or {}})
+        return {"kcs": kcs, "pasos": pasos, "serie_pl": serie_pl, "serie_th": serie_th,
+                "umbral": self.params.hyper["mastery_threshold"], "colores": {k: COLOR_EJE[kc_slug(k)] for k in kcs}}
+
+
     def colonia(self, kc: str, st: StudentState, pl: float | None = None) -> dict:
         pl = st.p_l[kc] if pl is None else pl
         return {"kc": kc, "slug": kc_slug(kc), "nombre": kc_nombre(kc), "pl": pl, "pct": round(pl * 100),
@@ -142,7 +182,6 @@ class Juego:
                 "colonias": [self.colonia(k, st) for k in self.engine.kcs_activos]}
 
     def segmentos(self, u: Usuario) -> list:
-        """Un valor por pregunta de la sesión: True acierto, False error, None pendiente."""
         rs = (Respuesta.query.filter_by(usuario_id=u.id, sesion_num=u.sesion_num)
               .order_by(Respuesta.id).all())
         seg = [r.correcta for r in rs][: self.sesion_len]

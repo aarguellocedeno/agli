@@ -1,10 +1,3 @@
-"""Validación del motor integrado (sanity checks, NO evidencia pedagógica).
-
-1. Recuperación de parámetros del EM de BKT con datos sintéticos de parámetros conocidos.
-2. Simulación de estudiantes (proceso generador BKT + efecto de dificultad por ítem) y comparación de
-   políticas: aleatoria vs BKT+IRT+ZPD (sin bandido) vs motor completo (BKT+IRT+LinUCB).
-Uso: python evaluate.py [n_estudiantes] [pasos]
-"""
 import json
 import random
 import sys
@@ -39,7 +32,6 @@ def chequeo_em():
 
 
 class Mundo:
-    """Estudiantes sintéticos: dominio latente por KC (BKT) + habilidad general + dificultad por ítem."""
 
     def __init__(self, params: EngineParams, rng):
         self.P, self.rng = params, rng
@@ -91,7 +83,7 @@ def correr(politica, params, n_est, pasos, seed=1):
                 jefes += any(e.startswith("jefe_desbloqueado") for e in fb["eventos"])
                 dominios += sum(e.startswith("kc_dominado") for e in fb["eventos"])
                 racha_prot += "racha_protegida" in fb["eventos"]
-            else:  # la política aleatoria solo actualiza BKT/IRT para poder medir el rastreo
+            else:  
                 rec2 = type("R", (), {"item_id": it.id, "p_pred": 0.5, "is_boss": True,
                                       "is_exploration": False, "x": []})()
                 eng.submit(st, rec2, y)

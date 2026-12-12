@@ -1,10 +1,3 @@
-"""Módulo de bandido contextual (LinUCB compartido): adaptación dinámica ("el cómo").
-
-Un solo modelo lineal compartido por todos los ítems y estudiantes (pocas features):
-recompensa esperada = x^T theta_hat  (regresión Ridge)
-bono de exploración = sqrt(x^T A^-1 x)  (incertidumbre)
-Los pesos theta_hat son auditables: cada uno es el efecto de una feature sobre la recompensa.
-"""
 from __future__ import annotations
 
 import numpy as np

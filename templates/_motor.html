@@ -1,0 +1,146 @@
+{# Modo investigador: vistas del motor adaptativo. Solo se muestran con la sesión de investigador activa. #}
+
+{% macro pct(v) %}{{ (v * 100) | round | int }} %{% endmacro %}
+{% macro num(v, d=2) %}{{ '%.*f' | format(d, v) }}{% endmacro %}
+
+{# Paso 1 · BKT: P(dominio) por eje, con el umbral de dominio. #}
+{% macro barras_ejes(paso, colores, nota='') %}
+<div class="mi-barras" role="table" aria-label="Probabilidad de dominio por eje">
+  {% for e in paso.ejes %}
+  <div class="mi-fila{{ ' es-elegido' if e.elegido }}{{ ' no-elegible' if not e.elegible }}" role="row"
+       title="{{ e.kc }}: P(dominio) {{ pct(e.p_l) }} · {{ e.nuevas }} de {{ e.total }} preguntas sin ver">
+    <span class="mi-nombre" role="cell">{{ kc_nombre(e.kc) }}
+      {% if e.elegido %}<b class="mi-tag">elegido</b>{% endif %}
+      {% if e.dominado %}<b class="mi-tag gris">dominado</b>{% elif not e.elegible %}<b class="mi-tag gris">descartado</b>{% endif %}
+    </span>
+    <span class="mi-pista" role="cell">
+      <span class="mi-barra" style="width: {{ (e.p_l * 100) | round(1) }}%; background: {{ colores[e.kc] }}"></span>
+      <span class="mi-umbral" style="left: {{ (paso.umbral * 100) | round(1) }}%"></span>
+    </span>
+    <span class="mi-valor" role="cell">{{ pct(e.p_l) }}</span>
+  </div>
+  {% endfor %}
+  <p class="mi-leyenda"><span class="mi-umbral-ej"></span> umbral de dominio ({{ pct(paso.umbral) }}): al cruzarlo se desbloquea el jefe del eje. {{ nota }}</p>
+</div>
+{% endmacro %}
+
+{# Panel en la pantalla de la pregunta #}
+{% macro panel_pregunta(rec, item, colores) %}
+{% set c = rec.componentes %}
+<details class="motor" open>
+  <summary><span class="motor-ico" aria-hidden="true">⚙️</span> Motor adaptativo: ¿por qué esta pregunta?
+    <span class="motor-chip">modo investigador</span></summary>
+
+  <p class="motor-explica">{{ rec.explicacion }}</p>
+
+  {% if c.tipo == 'normal' %}
+  <ol class="motor-pasos">
+    <li>
+      <h4>1 · BKT elige el eje</h4>
+      <p class="mi-sub">{{ c.paso_eje.regla }}</p>
+      {{ barras_ejes(c.paso_eje, colores) }}
+    </li>
+    <li>
+      <h4>2 · IRT + BKT predicen el acierto de cada candidata</h4>
+      <p class="mi-sub">Habilidad IRT del estudiante θ = <b>{{ num(c.theta) }}</b> ·
+        P(acierto) = σ({{ num(c.stacker.w0) }} + {{ num(c.stacker.w_irt) }}·logit P<sub>IRT</sub> + {{ num(c.stacker.w_bkt) }}·logit P<sub>BKT</sub>) ·
+        objetivo ZPD: {{ pct(c.objetivo) }} de acierto (utilidad ZPD = 1 − 2·|P − {{ c.objetivo }}|).</p>
+    </li>
+    <li>
+      <h4>3 · LinUCB puntúa y elige</h4>
+      <p class="mi-sub">Puntaje = {{ c.w_zpd }}·ZPD + recompensa estimada + bono de incertidumbre.
+        Se sortea entre las candidatas del mismo nivel que la mejor y a menos de {{ c.margen }} de su puntaje
+        (<span class="mi-marca-sorteo"></span> en el sorteo).
+        {% if rec.is_exploration %}<b>Exploración:</b> el bandido sacrificó ajuste ZPD para aprender.{% endif %}</p>
+    </li>
+  </ol>
+  <div class="mi-tabla-wrap">
+    <table class="mi-tabla">
+      <caption class="sr">Candidatas del eje {{ rec.kc }}, ordenadas por puntaje</caption>
+      <thead><tr><th scope="col">Pregunta</th><th scope="col">Reto</th><th scope="col" title="Dificultad IRT">b</th>
+        <th scope="col" title="Discriminación IRT">a</th><th scope="col">P<sub>IRT</sub></th><th scope="col">P(acierto)</th>
+        <th scope="col">ZPD</th><th scope="col" title="Recompensa estimada por el bandido">Recomp.</th>
+        <th scope="col" title="Bono de incertidumbre (exploración)">Bono</th><th scope="col">Puntaje</th></tr></thead>
+      <tbody>
+      {% for f in c.candidatos %}
+      <tr class="{{ 'es-elegido' if f.elegido }}{{ ' en-sorteo' if f.en_sorteo }}">
+        <th scope="row">{{ f.id }}{% if f.elegido %} <b class="mi-tag">elegida</b>{% endif %}{% if f.greedy and not f.elegido %} <b class="mi-tag gris" title="La que elegiría un criterio solo ZPD">mejor ZPD</b>{% endif %}</th>
+        <td>{{ f.dificultad }}</td><td>{{ num(f.b) }}</td><td>{{ num(f.a) }}</td>
+        <td>{{ pct(f.p_irt) }}</td>
+        <td><span class="mi-p"><span style="width: {{ (f.p * 100) | round(1) }}%"></span><i style="left: {{ (c.objetivo * 100) | round(1) }}%"></i></span> {{ pct(f.p) }}</td>
+        <td>{{ num(f.zpd) }}</td><td>{{ num(f.recompensa) }}</td><td>{{ num(f.bono) }}</td><td><b>{{ num(f.total) }}</b></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <details class="motor-sub">
+    <summary>Pesos aprendidos por el bandido ({{ c.pesos.n_updates }} actualizaciones, α = {{ c.pesos.alpha }})</summary>
+    <p class="mi-sub">Cada peso es el efecto de una característica sobre la recompensa esperada. Con 0 actualizaciones todos valen 0 y el bandido decide solo por ZPD + bono.</p>
+    <table class="mi-tabla mi-pesos"><tbody>
+      {% for n in c.pesos.nombres %}<tr><th scope="row">{{ n }}</th><td>{{ num(c.pesos.valores[loop.index0], 3) }}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+
+  {% else %}
+  <p class="mi-sub">Jefe de eje: {{ c.boss.restantes }} pregunta(s) restantes, {{ c.boss.aciertos }} acierto(s) hasta ahora
+    (se necesitan {{ c.boss_pass }}). No interviene el bandido: se sortea entre las 3 preguntas más difíciles (mayor b) aún no vistas.</p>
+  <table class="mi-tabla"><thead><tr><th scope="col">Pregunta</th><th scope="col">Reto</th><th scope="col">b</th><th scope="col">P(acierto)</th></tr></thead><tbody>
+    {% for f in c.candidatos %}<tr class="{{ 'es-elegido' if f.elegido }} en-sorteo"><th scope="row">{{ f.id }}{% if f.elegido %} <b class="mi-tag">elegida</b>{% endif %}</th><td>{{ f.dificultad }}</td><td>{{ num(f.b) }}</td><td>{{ pct(f.p) }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+</details>
+{% endmacro %}
+
+{# Panel en la pantalla de resultado: qué aprendió cada modelo con la respuesta #}
+{% macro panel_resultado(r, fb) %}
+{% if fb.traza is defined %}
+<details class="motor" open>
+  <summary><span class="motor-ico" aria-hidden="true">⚙️</span> Motor adaptativo: qué cambió con esta respuesta
+    <span class="motor-chip">modo investigador</span></summary>
+  <ul class="motor-cambios">
+    <li><b>BKT</b> · P(dominio) de «{{ kc_nombre(r.kc) }}»: {{ pct(fb.pl_antes) }} → <b>{{ pct(fb.pl_despues) }}</b>
+      <span class="mi-sub">(P(G) = {{ fb.bkt.guess | round(2) }}, P(S) = {{ fb.bkt.slip | round(2) }}, P(T) = {{ fb.bkt.learn | round(2) }}:
+      {{ 'el acierto la sube según cuánto se descarta que fuera adivinanza' if r.correcta else 'el error la baja según cuánto se descarta que fuera un descuido' }};
+      luego se suma la oportunidad de aprender P(T))</span></li>
+    <li><b>IRT</b> · habilidad θ: {{ num(fb.theta_antes) }} → <b>{{ num(r.theta) }}</b>
+      <span class="mi-sub">(estimación MAP con todo el historial)</span></li>
+    <li><b>Predicción</b> · el motor esperaba {{ pct(r.p_pred) }} de acierto y la respuesta fue
+      <b>{{ 'correcta' if r.correcta else 'incorrecta' }}</b>.</li>
+    {% if fb.recompensa is not none %}
+    <li><b>LinUCB</b> · recompensa para el bandido: <b>{{ num(fb.recompensa, 3) }}</b>
+      <span class="mi-sub">(½·informatividad 4p(1−p) + ½·ganancia de dominio; con ella actualiza sus pesos)</span></li>
+    {% else %}
+    <li><b>LinUCB</b> · pregunta de jefe: el bandido no se actualiza.</li>
+    {% endif %}
+  </ul>
+</details>
+{% endif %}
+{% endmacro %}
+
+{# Gráfica de líneas (geometría calculada en servicios/graficas.py) #}
+{% macro grafica(g, titulo, desc, linea_ref=none, txt_ref='') %}
+<figure class="mi-grafica">
+  <figcaption><b>{{ titulo }}</b> <span class="mi-sub">{{ desc }}</span></figcaption>
+  {% if g.trazos | length > 1 %}
+  <ul class="mi-leyenda-series">{% for t in g.trazos %}<li><i style="background: {{ t.color }}"></i>{{ t.nombre }}</li>{% endfor %}</ul>
+  {% endif %}
+  <svg viewBox="0 0 {{ g.ancho }} {{ g.alto }}" role="img" aria-label="{{ titulo }}">
+    {% for e in g.ejes_y %}
+    <line x1="{{ g.x0 }}" x2="{{ g.x1 }}" y1="{{ e.y }}" y2="{{ e.y }}" class="mi-grid"/>
+    <text x="{{ g.x0 - 6 }}" y="{{ e.y + 4 }}" text-anchor="end" class="mi-eje">{{ e.txt }}</text>
+    {% endfor %}
+    {% for e in g.ejes_x %}<text x="{{ e.x }}" y="{{ g.y1 + 18 }}" text-anchor="middle" class="mi-eje">{{ e.txt }}</text>{% endfor %}
+    {% if linea_ref is not none %}
+    <line x1="{{ g.x0 }}" x2="{{ g.x1 }}" y1="{{ linea_ref }}" y2="{{ linea_ref }}" class="mi-ref"/>
+    <text x="{{ g.x0 + 4 }}" y="{{ linea_ref - 5 }}" class="mi-eje">{{ txt_ref }}</text>
+    {% endif %}
+    {% for t in g.trazos %}
+    <polyline points="{{ t.d }}" fill="none" stroke="{{ t.color }}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    {% for p in t.puntos %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="4" fill="{{ t.color }}" stroke="#fff" stroke-width="2"><title>{{ t.nombre }} · tras la respuesta {{ p.n }}: {{ p.txt }}</title></circle>{% endfor %}
+    <text x="{{ g.x1 + 10 }}" y="{{ t.y_etq + 4 }}" class="mi-etq">{{ t.nombre }} {{ t.puntos[-1].txt }}</text>
+    {% endfor %}
+  </svg>
+  <p class="mi-sub">Eje horizontal: número de respuestas (0 = estado inicial). Pasa el cursor por un punto para ver su valor.</p>
+</figure>
+{% endmacro %}

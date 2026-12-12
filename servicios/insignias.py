@@ -1,4 +1,3 @@
-"""Catálogo y reglas de insignias."""
 from __future__ import annotations
 
 from .banco import KC_INFO, kc_slug, kc_nombre

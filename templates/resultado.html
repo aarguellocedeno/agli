@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import rail, colonia, medalla, progreso_sesion, id_celula %}
+{% from "_motor.html" import panel_resultado with context %}
 {% block titulo %}{{ 'Correcto' if r.correcta else 'Respuesta incorrecta' }}, AGLI{% endblock %}
 {% block main %}
 <div class="marco">
@@ -22,6 +23,24 @@
         {% endif %}
       </div>
     </div>
+    {% if item.explicacion %}
+    <details class="porque">
+      <summary><span class="porque-ico" aria-hidden="true">💡</span> ¿Por qué{{ ' es esa la respuesta' if not r.correcta }}?</summary>
+      <p>{{ item.explicacion }}</p>
+    </details>
+    <script>
+      (function () {
+        var d = document.querySelector("details.porque"), avisado = false;
+        if (!d) return;
+        d.addEventListener("toggle", function () {
+          if (!d.open || avisado) return;
+          avisado = true;
+          var f = new FormData(); f.append("csrf", "{{ csrf }}");
+          fetch("{{ url_for('porque_abierto') }}", {method: "POST", body: f, credentials: "same-origin"}).catch(function () {});
+        });
+      })();
+    </script>
+    {% endif %}
     {% if fb.clave_demo %}<p class="nota-demo">Esta pregunta no tiene clave verificada: la respuesta correcta mostrada es de prueba.</p>{% endif %}
 
     <div class="ganancia">
@@ -62,6 +81,7 @@
       <a class="btn" href="{{ url_for('practicar') }}" id="siguiente" autofocus>Siguiente pregunta</a>
       {% endif %}
     </div>
+    {% if investigador %}{{ panel_resultado(r, fb) }}{% endif %}
   </section>
 </div>
 {% endblock %}
